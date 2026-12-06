@@ -22,6 +22,8 @@ dependencies {
 }
 
 val guiVersion = version.toString()
+// macOS jpackage requires a positive first component in the bundle version.
+val bundleVersion = if (System.getProperty("os.name").startsWith("Mac") && guiVersion.startsWith("0.")) "1" else guiVersion
 val imageDirectory = layout.buildDirectory.dir("desktop")
 val launcherName = "GTNH-Updater"
 val appMainClass = application.mainClass.get()
@@ -39,6 +41,7 @@ tasks.register<Exec>("packageDesktop") {
     dependsOn(installDist)
     inputs.dir(desktopLibraries)
     inputs.property("appVersion", guiVersion)
+    inputs.property("bundleVersion", bundleVersion)
     outputs.dir(imageDirectory)
     doFirst {
         val destination = imageDirectory.get().asFile
@@ -47,7 +50,7 @@ tasks.register<Exec>("packageDesktop") {
             jpackage.get().asFile.absolutePath, "--type", "app-image",
             "--name", launcherName, "--dest", destination.absolutePath,
             "--input", desktopLibraries.get().absolutePath, "--main-jar", mainJar.get(),
-            "--main-class", appMainClass, "--app-version", guiVersion,
+            "--main-class", appMainClass, "--app-version", bundleVersion,
             "--java-options", "-Dgtnh.updater.version=$guiVersion",
         )
     }

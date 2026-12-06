@@ -1,7 +1,7 @@
 # GTNH Updater
 
-GTNH Updater is a Kotlin/Native terminal utility for GT New Horizons clients
-in Prism Launcher and MultiMC.
+GTNH Updater updates GT New Horizons clients in Prism Launcher and MultiMC.
+It has a native terminal interface and a desktop GUI.
 
 ## Development
 
@@ -13,16 +13,13 @@ toolchain. On macOS, install the Xcode command-line tools (`xcode-select --insta
 
 ## Project structure
 
-- `:core` contains the Kotlin/Native library for version catalogs, settings,
+- `:core` contains the shared Kotlin library for version catalogs, settings,
   downloads, instance preparation, and Prism integration. Its entry point is
   `ru.light.gtnh.updater.core.Updater`.
 - The root module builds the executable. It contains the command-line interface
   and the Mordant TUI under `presentation/cli` and `presentation/tui`.
-
-A desktop frontend can depend on `:core`. It can call the same suspend
-operations for catalog refresh, downloads, and preparation. Download and
-preparation report progress through callbacks. Run filesystem operations off
-the UI thread and forward progress updates to the UI thread.
+- `:gui` contains the Swing desktop frontend. Both interfaces use the same
+  update sessions, settings, and rollback rules.
 
 ## Build and run
 
@@ -32,7 +29,6 @@ Run the command for your build host from the project root.
 | --- | --- | --- |
 | Linux x86-64 | Linux x86-64 | `./gradlew packageReleaseLinuxX64` |
 | Linux x86-64 | Linux ARM64 (cross-compiled) | `./gradlew packageReleaseLinuxArm64` |
-| macOS Intel | macOS Intel | `./gradlew packageReleaseMacosX64` |
 | macOS Apple Silicon | macOS Apple Silicon | `./gradlew packageReleaseMacosArm64` |
 | Windows x86-64 | Windows x86-64 | `.\gradlew.bat packageReleaseMingwX64` |
 
@@ -40,18 +36,33 @@ Packaged executables are in `build/release/<target>/gtnh-updater` (with
 `.exe` on Windows). For example, run `./build/release/linuxX64/gtnh-updater`
 on Linux x86-64. Running a packaged executable requires no JVM.
 
+Run the GUI from source with `./gradlew :gui:run`. Build a desktop app image
+for the current OS and architecture with `./gradlew :gui:packageDesktop`
+(`gradlew.bat` on Windows). The app image in `gui/build/desktop` includes
+its Java runtime. On Linux launch `GTNH-Updater/bin/GTNH-Updater`, on macOS
+open `GTNH-Updater.app`, and on Windows run `GTNH-Updater/GTNH-Updater.exe`.
+
+The GUI supports catalog search, fresh installs, updates, config and mod
+review, cancellation, recovery, and rollback. Run the GUI and shared JVM
+tests with `./gradlew :gui:test :core:jvmTest`.
+The GUI starts in dark mode. Use the theme switch in the window header to
+choose light mode. The selection applies to dialogs and is remembered.
+
 ## Release archives
 
-After all five builds pass, the **Native release binaries** workflow uploads
-a `release-bundle` artifact with the platform archives and `SHA256SUMS`.
+The **Release binaries** workflow builds the GUI and TUI for Linux x86-64,
+Linux ARM64, macOS Apple Silicon, and Windows x86-64. After all jobs pass,
+the workflow uploads a `release-bundle` artifact with eight archives and
+`SHA256SUMS`. One version tag covers both interfaces.
 Version tags such as `v0.2.0` produce names such as
-`gtnh-updater-0.2.0-linux-x64.tar.gz` and
-`gtnh-updater-0.2.0-windows-x64.zip`. Branch and pull request builds use
+`gtnh-updater-tui-0.2.0-linux-x64.tar.gz` and
+`gtnh-updater-gui-0.2.0-windows-x64.zip`. Branch and pull request builds use
 `snapshot-<short-commit>` in place of the version.
 
-The Linux and macOS archives contain an executable named `gtnh-updater`
+The Linux and macOS TUI archives contain an executable named `gtnh-updater`
 with its execute permission preserved. The Windows ZIP contains
-`gtnh-updater.exe`. Upload the five archives and `SHA256SUMS` from the
+`gtnh-updater.exe`. GUI archives contain the entire application image.
+Upload the eight archives and `SHA256SUMS` from the
 tag's bundle as individual GitHub Release assets.
 
 ## Diagnostic log

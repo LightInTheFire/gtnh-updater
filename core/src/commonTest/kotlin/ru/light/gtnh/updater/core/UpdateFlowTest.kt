@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path
 import ru.light.gtnh.updater.core.instance.PrismTestLauncher
+import ru.light.gtnh.updater.core.config.ConfigChoice
 import ru.light.gtnh.updater.core.instance.UpdateSessionStore
 import ru.light.gtnh.updater.core.instance.writePreparedPlan
 import ru.light.gtnh.updater.core.model.PreparedInstance
@@ -20,6 +21,31 @@ import ru.light.gtnh.updater.core.settings.SettingsStore
 
 class UpdateFlowTest {
     private val fs = FileSystem.SYSTEM
+
+    @Test
+    fun reviewsConfigChoicesAndCanTestTheMigratedCandidateBeforeActivation() = fixture { home, prepared ->
+        val starts = mutableListOf<List<String>>()
+        val launcher = PrismTestLauncher(start = { _, arguments -> starts += arguments })
+        val updater = Updater(null, home, launcher, SettingsStore(home))
+        val profile = PrismProfile(home, checkNotNull(prepared.source.parent), flatpak = false)
+        val registered = updater.registerPrismTest(updater.beginUpdate(prepared), profile)
+        val cleanTest = updater.launchPrismTest(registered, profile)
+        val confirmed = updater.confirmTestClosed(cleanTest)
+        val tested = checkNotNull(confirmed.tested)
+        val review = updater.reviewConfigs(tested)
+        val choice = review.changes.single { it.path == "config/pack.cfg" }
+
+        assertFailsWith<IllegalStateException> { updater.activateUpdate(confirmed) }
+        updater.migrateInstance(tested, review, mapOf(choice.id to ConfigChoice.OLD))
+        val migratedTest = updater.launchPrismTest(confirmed, profile)
+        assertEquals(UpdateStage.MIGRATED_TEST_STARTED, migratedTest.stage)
+        assertEquals(listOf(registered.prepared.candidate.name, registered.prepared.candidate.name), starts.map { it.last() })
+
+        val activated = updater.activateUpdate(migratedTest)
+        assertEquals(UpdateStage.ACTIVATED, activated.stage)
+        assertEquals("old", read(prepared.source / ".minecraft/config/pack.cfg"))
+        assertEquals("world", read(prepared.source / ".minecraft/saves/world/level.dat"))
+    }
 
     @Test
     fun logsRecoveryFailuresWithoutLeakingSavedContent() = fixture { home, _ ->

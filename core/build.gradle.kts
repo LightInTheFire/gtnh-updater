@@ -7,6 +7,7 @@ repositories {
 }
 
 kotlin {
+    jvm()
     linuxX64()
     linuxArm64()
     macosX64()

@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "ru.light"
-version = "0.2.2"
+version = "0.3.0"
 
 val appVersion = version.toString()
 val appVersionSources = layout.buildDirectory.dir("generated/appVersion")

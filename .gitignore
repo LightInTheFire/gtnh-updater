@@ -4,6 +4,7 @@
 .konan/
 /build/
 /core/build/
+/gui/build/
 
 # IntelliJ IDEA
 .idea/

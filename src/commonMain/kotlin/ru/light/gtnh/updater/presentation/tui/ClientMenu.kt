@@ -24,6 +24,15 @@ internal fun runClientMenu(updater: Updater) {
         println("The version browser needs an interactive terminal. Run gtnh-updater --help for CLI usage.")
         return
     }
+    val output = enableTerminalOutput()
+    if (output == null) {
+        println("This console cannot display the interactive browser. Use Windows Terminal or run gtnh-updater --help.")
+        return
+    }
+    output.use { runInteractiveMenu(updater, terminal) }
+}
+
+private fun runInteractiveMenu(updater: Updater, terminal: Terminal) {
     val raw = terminal.enterRawModeOrNull()
     if (raw == null) {
         println("Could not open the terminal browser. Run gtnh-updater --help for CLI usage.")

@@ -1,4 +1,4 @@
-name: Native release binaries
+name: Release binaries
 
 on:
   push:
@@ -25,11 +25,6 @@ jobs:
             platform: linux-arm64
             runner: ubuntu-24.04
             task: packageReleaseLinuxArm64
-            executable: gtnh-updater
-          - target: macosX64
-            platform: macos-x64
-            runner: macos-15-intel
-            task: packageReleaseMacosX64
             executable: gtnh-updater
           - target: macosArm64
             platform: macos-arm64
@@ -74,7 +69,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             version="${GITHUB_REF_NAME#v}"
           fi
-          echo "ARCHIVE_NAME=gtnh-updater-$version-${{ matrix.platform }}" >> "$GITHUB_ENV"
+          echo "ARCHIVE_NAME=gtnh-updater-tui-$version-${{ matrix.platform }}" >> "$GITHUB_ENV"
           mkdir -p dist
 
       - name: Archive Unix executable with its permissions
@@ -91,13 +86,80 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: gtnh-updater-${{ matrix.target }}
+          name: gtnh-updater-tui-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+
+  desktop:
+    name: Build GUI for ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: macos-arm64
+            runner: macos-15
+          - platform: windows-x64
+            runner: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: '25'
+
+      - name: Test and package GUI
+        shell: bash
+        run: |
+          wrapper=./gradlew
+          if [[ "$RUNNER_OS" == Windows ]]; then wrapper=./gradlew.bat; fi
+          "$wrapper" --no-daemon :core:jvmTest :gui:test :gui:packageDesktop
+
+      - name: Run packaged desktop launcher
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) launcher=gui/build/desktop/GTNH-Updater.app/Contents/MacOS/GTNH-Updater ;;
+            *) launcher=gui/build/desktop/GTNH-Updater/bin/GTNH-Updater ;;
+          esac
+          "$launcher" --version
+
+      - name: Name release archive
+        shell: bash
+        run: |
+          version="snapshot-${GITHUB_SHA:0:7}"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "ARCHIVE_NAME=gtnh-updater-gui-$version-${{ matrix.platform }}" >> "$GITHUB_ENV"
+          mkdir -p dist
+
+      - name: Archive GUI (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tar -czf "dist/$ARCHIVE_NAME.tar.gz" -C gui/build/desktop .
+
+      - name: Archive GUI (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          tar.exe -a -cf "dist/$ARCHIVE_NAME.zip" -C gui/build/desktop GTNH-Updater
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gtnh-updater-gui-${{ matrix.platform }}
           path: dist/
           if-no-files-found: error
 
   release-bundle:
     name: Collect release archives and checksums
-    needs: build
+    needs: [build, desktop]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -112,7 +174,7 @@ jobs:
         run: |
           shopt -s nullglob
           archives=(gtnh-updater-*.tar.gz gtnh-updater-*.zip)
-          test "${#archives[@]}" -eq 5
+          test "${#archives[@]}" -eq 8
           sha256sum "${archives[@]}" > SHA256SUMS
 
       - uses: actions/upload-artifact@v7

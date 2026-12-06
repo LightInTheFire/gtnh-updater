@@ -71,7 +71,8 @@ class InstancePreparationTest {
             assertFalse(fs.exists(installed.directory / PREPARATION_MANIFEST))
         }
         assertEquals("saved world", fs.read(source / ".minecraft/saves/world.dat") { readUtf8() })
-        assertEquals(setOf(source, archive, first.directory, second.directory), fs.list(parent).toSet())
+        val expected = listOf(source, archive, first.directory, second.directory).map(fs::canonicalize).toSet()
+        assertEquals(expected, fs.list(parent).map(fs::canonicalize).toSet())
     }
 
     @Test

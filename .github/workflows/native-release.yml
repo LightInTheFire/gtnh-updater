@@ -147,9 +147,11 @@ jobs:
 
       - name: Archive GUI (Windows)
         if: runner.os == 'Windows'
-        shell: bash
+        shell: pwsh
         run: |
-          tar.exe -a -cf "dist/$ARCHIVE_NAME.zip" -C gui/build/desktop GTNH-Updater
+          $source = Join-Path $PWD 'gui/build/desktop/GTNH-Updater'
+          $destination = Join-Path $PWD "dist/$env:ARCHIVE_NAME.zip"
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($source, $destination, 'Optimal', $true)
 
       - uses: actions/upload-artifact@v7
         with:
